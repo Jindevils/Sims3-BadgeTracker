@@ -43,6 +43,63 @@ bool WriteAsset(HMODULE module, const std::wstring& directory, const EmbeddedAss
     DeleteFileW(temporary.c_str());
     return false;
 }
+
+// Apaga uma pasta inteira; devolve false se algo ficou (painel antigo ainda aberto).
+bool RemoveTree(const std::wstring& path) {
+    WIN32_FIND_DATAW info{};
+    HANDLE search = FindFirstFileW((path + L"\\*").c_str(), &info);
+    bool ok = true;
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            const std::wstring name = info.cFileName;
+            if (name == L"." || name == L"..") continue;
+            const std::wstring child = path + L"\\" + name;
+            if (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = RemoveTree(child) && ok;
+            else {
+                SetFileAttributesW(child.c_str(), FILE_ATTRIBUTE_NORMAL);
+                ok = DeleteFileW(child.c_str()) && ok;
+            }
+        } while (FindNextFileW(search, &info));
+        FindClose(search);
+    }
+    return RemoveDirectoryW(path.c_str()) && ok;
+}
+
+// Modo de teste: um painel em <app>\PainelTeste\ substitui o embutido na próxima abertura, sem reiniciar
+// o jogo. Vira uma cópia com a data no nome, ao lado dos arquivos do painel (o painel aberto segura o arquivo).
+std::wstring TestPanel(const std::wstring& app, const std::wstring& directory, const wchar_t* exeName) {
+    const std::wstring source = app + L"\\PainelTeste\\" + exeName;
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if (!GetFileAttributesExW(source.c_str(), GetFileExInfoStandard, &info)) return {};
+    const ULONGLONG stamp = (static_cast<ULONGLONG>(info.ftLastWriteTime.dwHighDateTime) << 32) | info.ftLastWriteTime.dwLowDateTime;
+    const std::wstring target = directory + L"teste-" + std::to_wstring(stamp) + L".exe";
+    if (GetFileAttributesW(target.c_str()) == INVALID_FILE_ATTRIBUTES && !CopyFileW(source.c_str(), target.c_str(), FALSE))
+        return {};
+    WIN32_FIND_DATAW found{};
+    HANDLE search = FindFirstFileW((directory + L"teste-*.exe").c_str(), &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            const std::wstring old = directory + found.cFileName;
+            if (old != target) DeleteFileW(old.c_str());
+        } while (FindNextFileW(search, &found));
+        FindClose(search);
+    }
+    return target;
+}
+
+// Cada versão extrai o painel numa pasta própria: as das versões anteriores saem.
+void RemoveOldCopies(const std::wstring& cache) {
+    WIN32_FIND_DATAW info{};
+    HANDLE search = FindFirstFileW((cache + L"\\*").c_str(), &info);
+    if (search == INVALID_HANDLE_VALUE) return;
+    do {
+        const std::wstring name = info.cFileName;
+        if (!(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || name == L"." || name == L".." || name == assetVersion)
+            continue;
+        RemoveTree(cache + L"\\" + name);
+    } while (FindNextFileW(search, &info));
+    FindClose(search);
+}
 }
 
 std::wstring PrepareEmbeddedPanel() {
@@ -64,5 +121,9 @@ std::wstring PrepareEmbeddedPanel() {
         return {};
     for (const auto& asset : embeddedAssets)
         if (!WriteAsset(module, directory, asset)) return {};
+    static bool cleaned = false;
+    if (!cleaned) { cleaned = true; RemoveOldCopies(cache); }
+    const auto test = TestPanel(app, directory, L"Ts3ConquistasPainel.exe");
+    if (!test.empty()) return test;
     return directory + L"Ts3ConquistasPainel.exe";
 }
