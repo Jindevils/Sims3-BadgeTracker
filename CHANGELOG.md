@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.0
+
+- One download for Steam 1.67 and EA App 1.69: the same BadgeTracker.asi and BadgeTracker.package work on both. The separate EA App edition (v0.3.0) is no longer needed.
+- Works without the EA online service: every badge that is not complete shows as Incomplete, even when you are not signed into EA, and Manual unlock is available for all of them.
+- New look in the style of The Sims 3 interface: blue frame, light panels, glossy buttons, cards colored by medal, green check on completed badges.
+- Tracked pinned cards float over the game with a transparent background between them.
+- The panel uses the graphics card and removes old unpacked copies from %LOCALAPPDATA%\Ts3Conquistas\Viewer.
+
+**Updating:** Close the game and replace both BadgeTracker.asi in Game/Bin and BadgeTracker.package in Mods/Packages. Use a 32-bit ASI loader (Ultimate ASI Loader Win32 renamed to wininet.dll works on both editions).
+
 ## v0.3.0
 
 - Added a dedicated EA App 1.69.47 edition including the 32-bit ASI loader dinput8.dll. The Steam download remains v0.2.0.
